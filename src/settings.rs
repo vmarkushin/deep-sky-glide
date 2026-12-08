@@ -28,7 +28,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            speed: 1.0,
+            speed: 0.75,
             photo_seconds: 90.0,
             fade_seconds: 6.0,
             frames_per_second: 60,

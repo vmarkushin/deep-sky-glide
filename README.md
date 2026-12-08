@@ -39,7 +39,7 @@ Open **Options** from the system screen saver settings on macOS or Windows. On L
 
 | Setting | Default | Range or format |
 | --- | --- | --- |
-| `speed` | 1.0 | 0.25 to 2.0 |
+| `speed` | 0.75 | 0.25 to 2.0 |
 | `photo_seconds` | 90.0 | 2 to 3600 seconds |
 | `fade_seconds` | 6.0 | 0.5 to 30 seconds |
 | `frames_per_second` | 60 | Any positive whole number. Actual playback is limited by the display and rendering performance. |
