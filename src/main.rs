@@ -248,6 +248,11 @@ impl ApplicationHandler for Saver {
         }
         event_loop.set_control_flow(ControlFlow::WaitUntil(self.last_draw + interval));
     }
+
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        // Drop graphics surfaces while the event loop still owns the display connection.
+        self.windows.clear();
+    }
 }
 
 #[cfg(target_os = "windows")]
