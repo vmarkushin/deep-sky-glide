@@ -2,31 +2,36 @@
 
 Offline astronomy screensaver. The camera keeps drifting while it zooms, curves away from the edges, and dissolves between the Carina and Orion nebulae. By default each photograph plays for 90 seconds followed by a 6-second dissolve. During the dissolve both cameras keep moving. The incoming photo is prepared before the dissolve starts.
 
-Download the macOS, Windows, or Linux package from [GitHub Releases](https://github.com/vmarkushin/deep-sky-glide/releases). Each package includes the two prepared TIFFs. On macOS they are inside `Deep Sky Glide.saver/Contents/Resources/Assets`.
+## Download and install
 
-## macOS
+Open the latest release and choose your operating system under **Assets**. Extract the whole archive to a folder you can keep. The included Carina and Orion photos are ready to play, including offline. [GitHub Releases](https://github.com/vmarkushin/deep-sky-glide/releases/latest)
 
-Keep **Deep Sky Glide Preview.app** and **Deep Sky Glide.saver** together. Open the preview app to watch immediately. Press **N** for the next photo or **⌘,** for settings.
+### macOS · Apple silicon and Intel
 
-Extract the macOS archive and open **Install Deep Sky Glide.command** next to the saver. The script creates `~/Pictures/Deep Sky Glide` for downloaded images and opens the saver in the standard macOS installer. Choose **Install for this user only** to use `~/Library/Screen Savers/` or **Install for all users** to use `/Library/Screen Savers/`. Then select **Deep Sky Glide** under **System Settings → Wallpaper → Screen Saver → Custom**. The package contains Apple silicon and Intel code and is locally signed.
+1. Download **DeepSkyGlide-macOS-universal.zip**. Double-click it in Finder to extract it.
+2. Double-click **Deep Sky Glide Preview** to try it immediately. Keep the preview and **Deep Sky Glide.saver** together. Use **View → Enter Full Screen** for a full-screen preview.
+3. To install it as your screensaver, open **Install Deep Sky Glide.command**, or double-click **Deep Sky Glide.saver** directly. Choose **Install for this user only** or **Install for all users** in the macOS installer.
+4. Open **System Settings → Wallpaper → Screen Saver**, then choose **Deep Sky Glide** under **Custom**. Click **Options** to change playback or the photo folder. The search field in System Settings can also find **Screen Saver**.
 
-Click **Options** to change playback and choose a photo folder or individual tiled TIFFs. The picker starts in `~/Pictures/Deep Sky Glide` when that folder exists. Changes apply to the preview when you save and to the screen saver the next time it starts.
+Requires macOS 13 or later. This build has a local signature and has no Apple notarization. If macOS blocks an item you intentionally downloaded from this release, Apple documents how to approve that individual item in **Privacy & Security**. Macs managed by an organization may disallow that approval. [Apple’s guidance](https://support.apple.com/en-us/102445)
 
-## Windows
+In the preview, press **N** for the next photo or **⌘,** for settings. The installer creates **Pictures → Deep Sky Glide** for any additional photos.
 
-Extract the whole Windows archive. Keep the **Assets** folder next to **Deep Sky Glide.scr**. To install it, right-click the SCR file and choose **Install**, then select Deep Sky Glide in the Screen Saver Settings dialog. That dialog can call `/s` (fullscreen), `/p <HWND>` (embedded preview) and `/c` (settings). You can run the executable with `--preview` for a separate window. The package targets x64 Windows. Initial settings, fullscreen, and embedded preview were tested in a Windows Server virtual machine. Idle activation and performance on physical hardware still need testing. [Windows test run](https://github.com/vmarkushin/deep-sky-glide/actions/runs/48075769952)
+### Windows · 64-bit
 
-## Linux
+1. Download **DeepSkyGlide-Windows-x64.zip**. Right-click it and choose **Extract All**. Keep **Deep Sky Glide.scr** and the **Assets** folder together at that location.
+2. Right-click **Deep Sky Glide.scr** and choose **Install**. On Windows 11, open **Show more options** if **Install** is hidden.
+3. In **Screen Saver Settings**, select **Deep Sky Glide**, choose a wait time, then click **Apply**. Click **Preview** to try fullscreen or **Settings** to change playback. To reopen this dialog later, search Start for **Change screen saver**.
 
-Extract the x86-64 archive on a system with glibc 2.36 or later. Keep **Assets** next to the executable.
+Windows saves the path to the installed `.scr`. Run **Install** again if you move the folder. [Windows screensaver settings](https://support.microsoft.com/en-us/windows/experience/configure-a-screen-saver-in-windows)
 
-- `./deep-sky-glide --preview` opens a window.
-- `./deep-sky-glide --saver` opens a full-screen saver on each available display and exits on activity.
-- `./deep-sky-glide --settings` opens the configuration.
-- For XScreenSaver on X11, add the absolute path to `deep-sky-glide` to the `programs` list in your `~/.xscreensaver` configuration. XScreenSaver supplies the parent window.
-- On Wayland, use `--saver` as a full-screen app. Pair it with an idle command for your compositor if it supports one. Your desktop still handles locking.
+### Linux · x86-64
 
-In the windowed preview, press **N** to change photo, **Space** to pause, or **Esc** to close. Linux was tested against an X11 desktop and an embedded XScreenSaver-style parent in Xvfb. Native Wayland was not exercised.
+1. Download **DeepSkyGlide-Linux-x86_64.tar.gz** and extract it with your archive manager. Keep **Assets** next to **deep-sky-glide**.
+2. To try it, open the extracted folder in your file manager, right-click in the folder and choose **Open in Terminal**, then paste `./deep-sky-glide --preview`. You can also launch **deep-sky-glide** from file managers that run executable files.
+3. Use `./deep-sky-glide --saver` for full screen or `./deep-sky-glide --settings` for settings. In the preview, press **S** for settings, **N** for the next photo, **Space** to pause, or **Esc** to close.
+
+Requires glibc 2.36 or newer and the normal graphics drivers for your desktop. For automatic start on X11, add the absolute path to `deep-sky-glide` to the `programs` list in `~/.xscreensaver`, then choose it in XScreenSaver. On Wayland, run it fullscreen and use your compositor’s idle command if available. The desktop handles screen locking. [XScreenSaver configuration](https://man.archlinux.org/man/xscreensaver.1#CONFIGURATION)
 
 ## Settings
 
@@ -75,7 +80,7 @@ Set `--quality` to an integer from 0 to 100. The default is 90. A value of 0 use
 
 ### Option 2 · Prepare photos in Docker
 
-Run these commands from the Deep Sky Glide source directory with Docker running. Use Docker Desktop with Linux containers on Windows. The container installs the preparation tools and writes the JPEGs and TIFFs directly to the local photo folder. It runs separately from the settings panel. [Docker installation](https://docs.docker.com/get-started/get-docker/) · [Docker bind mounts](https://docs.docker.com/engine/storage/bind-mounts/)
+Download **Source code (zip)** from the release and extract it. With Docker running, open a terminal in the resulting folder that contains `scripts`. Use Docker Desktop with Linux containers on Windows. The container installs the preparation tools and writes the JPEGs and TIFFs directly to the local photo folder. It runs separately from the settings panel. [Docker installation](https://docs.docker.com/get-started/get-docker/) · [Docker bind mounts](https://docs.docker.com/engine/storage/bind-mounts/)
 
 **macOS and Linux**
 
