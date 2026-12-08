@@ -12,7 +12,7 @@ To install the saver, open **Deep Sky Glide.saver** in Finder and follow System 
 
 ## Windows
 
-Extract the whole Windows archive. Keep the **Assets** folder next to **Deep Sky Glide.scr**. To install it, right-click the SCR file and choose **Install**, then select Deep Sky Glide in the Screen Saver Settings dialog. That dialog can call `/s` (fullscreen), `/p <HWND>` (embedded preview) and `/c` (settings). You can run the executable with `--preview` for a separate window. The package targets x64 Windows. The build has not been run on Windows.
+Extract the whole Windows archive. Keep the **Assets** folder next to **Deep Sky Glide.scr**. To install it, right-click the SCR file and choose **Install**, then select Deep Sky Glide in the Screen Saver Settings dialog. That dialog can call `/s` (fullscreen), `/p <HWND>` (embedded preview) and `/c` (settings). You can run the executable with `--preview` for a separate window. The package targets x64 Windows. Initial settings, fullscreen, and embedded preview were tested in a Windows Server virtual machine. Idle activation and performance on physical hardware still need testing. [Windows test run](https://github.com/vmarkushin/deep-sky-glide/actions/runs/48075769952)
 
 ## Linux
 
@@ -39,6 +39,32 @@ Settings opens a TOML file in a text editor. Restart the preview or saver after 
 | `photos` | Carina and Orion | List of tiled TIFFs in play order. Use absolute paths or paths relative to Assets. |
 
 The decoder accepts tiled, top-left, interleaved RGB TIFFs with eight bits per channel. Decreasing-size TIFF pages act as detail levels. When the smallest overview fits in memory, it keeps the camera moving while detailed tiles load. Both included photos have an overview. The sources are NASA's [Carina Nebula Complex](https://science.nasa.gov/asset/roman/carina-nebula-complex/) and [Orion Nebula](https://science.nasa.gov/asset/roman/orion-nebula/). Image credit goes to NASA, STScI and Caltech/IPAC.
+
+## Use full-resolution Roman images
+
+1. Open **Downloads** on the NASA image page. Choose the **100%** JPEG for full pixel dimensions or **100% Cropped** for the cropped view at native scale. The cropped releases leave out much of the dark mosaic border. For an archival copy of the rendered color mosaic, choose **Full Res (For Print)** TIFF. The science products are available separately through MAST. [Roman first images](https://www.nasa.gov/news-release/nasa-releases-first-images-from-nancy-grace-roman-space-telescope/) · [Carina downloads](https://science.nasa.gov/asset/roman/carina-nebula-complex/) · [Orion downloads](https://science.nasa.gov/asset/roman/orion-nebula/) · [Roman science data](https://roman-docs.stsci.edu/data-handbook/accessing-wfi-data)
+
+2. Convert the downloaded color JPEG once, keeping the source and output as separate files. Give the output a new name in a folder you own outside the app. The command keeps the source resolution and writes 512-pixel tiles with progressively smaller overview pages. Full-resolution output can take substantial disk space. [Install libvips](https://www.libvips.org/install.html)
+
+   ```sh
+   vips tiffsave "Orion-original.jpg" "Orion-full.tif" --bigtiff --tile --tile-width 512 --tile-height 512 --pyramid --compression deflate
+   ```
+
+   On Windows, use the full path to `vips.exe` if its directory is outside your PATH. Deep Sky Glide reads the prepared tiled, 8-bit RGB TIFF.
+
+3. Open **Settings**, then replace the existing `photos` array with only the paths you want to show. Use an absolute path to each prepared TIFF. On macOS and Linux, for example
+
+   ```toml
+   photos = ["/path/to/astronomy/Orion-full.tif"]
+   ```
+
+   On Windows use a drive letter and forward slashes in the TOML string.
+
+   ```toml
+   photos = ["D:/Astronomy/Orion-full.tif"]
+   ```
+
+   Save and restart the preview or saver. The list plays in the order you enter and replaces the demo list. Leave the demo files where they are. Add `"Carina.tif"` or `"Orion.tif"` to the list whenever you want a bundled image back.
 
 ## Build from source
 
