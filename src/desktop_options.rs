@@ -51,6 +51,7 @@ impl Options {
             return;
         };
         let modal = egui::Modal::new(egui::Id::new("nasa_photos")).show(ctx, |ui| {
+            ui.set_min_width(425.0);
             ui.heading("Download NASA photos");
             egui::Grid::new("nasa_photo_catalog")
                 .striped(true)
@@ -60,10 +61,14 @@ impl Options {
                     }
                     ui.end_row();
                     for (photo, checked) in choices.iter_mut() {
-                        ui.vertical(|ui| {
-                            ui.checkbox(checked, &photo.title);
-                            ui.small(&photo.object);
-                        });
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(247.0, 34.0),
+                            egui::Layout::top_down(egui::Align::Min),
+                            |ui| {
+                                ui.checkbox(checked, &photo.title);
+                                ui.small(&photo.object);
+                            },
+                        );
                         ui.label(format!("{} × {}", photo.width, photo.height));
                         ui.label(download::download_size(photo.bytes));
                         ui.end_row();
