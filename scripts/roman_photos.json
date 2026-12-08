@@ -1,0 +1,74 @@
+[
+  {
+    "id": "carina",
+    "title": "Carina Nebula Complex",
+    "object": "Gum 31 and NGC 3324 · star-forming region",
+    "width": 45680,
+    "height": 28406,
+    "bytes": 1297639773,
+    "stem": "Carina",
+    "rendition": "releases/2026/12/STScI-01M9127D0NP9VQR3GVYXKY7AYM.jpg/jcr:content/renditions/100.jpg"
+  },
+  {
+    "id": "orion",
+    "title": "Orion Nebula",
+    "object": "Messier 42 (NGC 1976) · star-forming region",
+    "width": 55320,
+    "height": 57844,
+    "bytes": 197178216,
+    "stem": "Orion",
+    "rendition": "releases/2026/12/STScI-01M912197P56F57W76FA1F75HH.jpg/jcr:content/renditions/100.jpeg"
+  },
+  {
+    "id": "abell-3128",
+    "title": "Abell 3128",
+    "object": "Galaxy cluster in Horologium",
+    "width": 31000,
+    "height": 21000,
+    "bytes": 645330402,
+    "stem": "Abell-3128",
+    "rendition": "releases/2026/12/STScI-01M8YEM6DKGDVYNZAXYC0F3DBX.jpg/jcr:content/renditions/100.jpg"
+  },
+  {
+    "id": "fornax-a",
+    "title": "Fornax A",
+    "object": "NGC 1316 and NGC 1317 · galaxy pair",
+    "width": 30237,
+    "height": 19976,
+    "bytes": 603151557,
+    "stem": "Fornax-A",
+    "rendition": "releases/2026/12/STScI-01M90ZZTSTZEH4SZN6SVCJZVN4.jpg/jcr:content/renditions/100.jpg"
+  },
+  {
+    "id": "magellanic-cloud",
+    "title": "Large Magellanic Cloud",
+    "object": "Central bar of the Milky Way’s satellite galaxy",
+    "width": 52205,
+    "height": 31171,
+    "bytes": 1925789389,
+    "stem": "Large-Magellanic-Cloud",
+    "rendition": "releases/2026/12/STScI-01M912A0QA0JKBN3A99GAVHWZQ.jpg/jcr:content/renditions/100.jpg"
+  },
+  {
+    "id": "galactic-center",
+    "title": "Milky Way Core (50% JPEG)",
+    "object": "Galactic Center · Milky Way mosaic",
+    "width": 48751,
+    "height": 53910,
+    "bytes": 937127512,
+    "stem": "Milky-Way-Core",
+    "scale": "50",
+    "rendition": "releases/2026/12/STScI-01M91239P2E7R443PXVB8R7Y3H.jpg/jcr:content/renditions/50-Res.jpeg"
+  },
+  {
+    "id": "beta-carinae",
+    "title": "Beta Carinae (still)",
+    "object": "Nearby star · coronagraph demonstration",
+    "width": 2512,
+    "height": 1413,
+    "bytes": 186770,
+    "stem": "Beta-Carinae",
+    "scale": "still",
+    "rendition": "science/first-images/beta-carinae/Roman-Beta-Carina-Thumb.jpg"
+  }
+]

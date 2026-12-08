@@ -8,7 +8,8 @@
 extern char *roman_read_settings(bool defaults);
 extern char *roman_save_settings(const char *data, const char *assets);
 extern void roman_free_settings(char *reply);
-extern char *roman_start_download(const char *folder, uint8_t quality, void **download);
+extern char *roman_download_catalog(void);
+extern char *roman_start_download(const char *folder, uint8_t quality, const char *selected, void **download);
 extern char *roman_poll_download(void *download);
 extern void roman_stop_download(void *download);
 extern void roman_drop_download(void *download);
@@ -42,6 +43,10 @@ static NSDictionary *readReply(char *reply) {
     NSTextField *_downloadStatus;
     void *_download;
     NSTimer *_downloadTimer;
+    NSArray<NSDictionary *> *_catalog;
+    NSMutableArray<NSButton *> *_photoChecks;
+    NSButton *_confirmDownload;
+    NSTextField *_downloadTotal;
 }
 
 - (instancetype)initWithAssets:(NSString *)assets didSave:(void (^)(void))didSave {
@@ -99,14 +104,14 @@ static NSDictionary *readReply(char *reply) {
     NSStackView *photoHeader = [NSStackView stackViewWithViews:@[photoTitle, folder]];
     photoHeader.spacing = 12;
 
-    _downloadButton = [NSButton buttonWithTitle:@"Download from NASA" target:self action:@selector(downloadPhotos:)];
+    _downloadButton = [NSButton buttonWithTitle:@"Download from NASA…" target:self action:@selector(downloadPhotos:)];
     _quality = [NSTextField textFieldWithString:@"90"];
     _quality.accessibilityLabel = @"JPEG quality (%)";
     [_quality.widthAnchor constraintEqualToConstant:44].active = YES;
     NSStackView *downloadControls = [NSStackView stackViewWithViews:@[_downloadButton,
         [NSTextField labelWithString:@"JPEG quality (%)"], _quality]];
     downloadControls.spacing = 8;
-    _downloadStatus = [NSTextField labelWithString:@"Downloads Carina and Orion (1.5 GB), then prepares tiled TIFFs."];
+    _downloadStatus = [NSTextField labelWithString:@"Choose NASA images to download and prepare as tiled TIFFs."];
     _downloadStatus.textColor = NSColor.secondaryLabelColor;
 
     _feedback = [NSTextField wrappingLabelWithString:@""];
@@ -159,8 +164,85 @@ static NSDictionary *readReply(char *reply) {
         [_panel makeFirstResponder:_quality];
         return;
     }
+    NSDictionary *catalogReply = readReply(roman_download_catalog());
+    _catalog = catalogReply[@"value"];
+    if (!_catalog) {
+        _feedback.stringValue = catalogReply[@"error"];
+        return;
+    }
+    NSAlert *picker = [NSAlert new];
+    picker.messageText = @"Download NASA photos";
+    picker.informativeText = @"Choose the JPEGs to download and prepare as tiled TIFFs.";
+    _confirmDownload = [picker addButtonWithTitle:@"Download Selected"];
+    [picker addButtonWithTitle:@"Cancel"];
+    _photoChecks = [NSMutableArray array];
+    NSMutableArray *rows = [NSMutableArray arrayWithObject:@[
+        [NSTextField labelWithString:@"Photo / object"],
+        [NSTextField labelWithString:@"Resolution (px)"],
+        [NSTextField labelWithString:@"JPEG size"]]];
+    for (NSDictionary *entry in _catalog) {
+        NSDictionary *photo = entry[@"photo"];
+        NSButton *check = [NSButton checkboxWithTitle:photo[@"title"] target:self action:@selector(updateDownloadTotal:)];
+        [_photoChecks addObject:check];
+        NSTextField *object = [NSTextField labelWithString:photo[@"object"]];
+        object.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+        object.textColor = NSColor.secondaryLabelColor;
+        NSStackView *name = [NSStackView stackViewWithViews:@[check, object]];
+        name.orientation = NSUserInterfaceLayoutOrientationVertical;
+        name.alignment = NSLayoutAttributeLeading;
+        name.spacing = 2;
+        NSString *resolution = [NSString stringWithFormat:@"%@ × %@", photo[@"width"], photo[@"height"]];
+        [rows addObject:@[name, [NSTextField labelWithString:resolution], [NSTextField labelWithString:entry[@"size"]]]];
+    }
+    NSGridView *grid = [NSGridView gridViewWithViews:rows];
+    grid.rowSpacing = 9;
+    grid.columnSpacing = 15;
+    for (NSInteger column = 0; column < grid.numberOfColumns; column++) {
+        [grid columnAtIndex:column].xPlacement = NSGridCellPlacementLeading;
+    }
+    _downloadTotal = [NSTextField labelWithString:@""];
+    NSStackView *content = [NSStackView stackViewWithViews:@[grid, _downloadTotal]];
+    content.orientation = NSUserInterfaceLayoutOrientationVertical;
+    content.alignment = NSLayoutAttributeLeading;
+    content.spacing = 12;
+    [self updateDownloadTotal:nil];
+    NSSize size = content.fittingSize;
+    content.frame = NSMakeRect(0, 0, size.width, size.height);
+    [picker setAccessoryView:content];
+    if ([picker runModal] == NSAlertFirstButtonReturn) {
+        NSMutableArray *selected = [NSMutableArray array];
+        for (NSUInteger index = 0; index < _photoChecks.count; index++) {
+            if (_photoChecks[index].state == NSControlStateValueOn) {
+                [selected addObject:_catalog[index][@"photo"][@"id"]];
+            }
+        }
+        [self startDownload:selected quality:(uint8_t)quality];
+    }
+    _catalog = nil;
+    _photoChecks = nil;
+    _confirmDownload = nil;
+    _downloadTotal = nil;
+}
+
+- (void)updateDownloadTotal:(id)sender {
+    NSUInteger count = 0;
+    long long bytes = 0;
+    for (NSUInteger i = 0; i < _photoChecks.count; i++) {
+        if (_photoChecks[i].state == NSControlStateValueOn) {
+            count++;
+            bytes += [_catalog[i][@"photo"][@"bytes"] longLongValue];
+        }
+    }
+    NSString *size = [NSByteCountFormatter stringFromByteCount:bytes countStyle:NSByteCountFormatterCountStyleDecimal];
+    _downloadTotal.stringValue = [NSString stringWithFormat:@"%lu selected · %@ total", (unsigned long)count, size];
+    _confirmDownload.enabled = count > 0;
+}
+
+- (void)startDownload:(NSArray<NSString *> *)photos quality:(uint8_t)quality {
+    NSData *data = [NSJSONSerialization dataWithJSONObject:photos options:0 error:nil];
+    NSString *selected = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
     NSDictionary *reply = readReply(roman_start_download(_photoFolder.fileSystemRepresentation,
-        (uint8_t)quality, &_download));
+        quality, selected.UTF8String, &_download));
     _feedback.stringValue = reply[@"error"] ?: @"";
     if (!_download) return;
     _downloadButton.title = @"Stop Download";
@@ -184,7 +266,7 @@ static NSDictionary *readReply(char *reply) {
     _downloadTimer = nil;
     roman_drop_download(_download);
     _download = NULL;
-    _downloadButton.title = @"Download from NASA";
+    _downloadButton.title = @"Download from NASA…";
     _downloadButton.enabled = YES;
     _saveButton.enabled = YES;
     _quality.enabled = YES;

@@ -1,6 +1,6 @@
 use anyhow::Result;
 use deep_sky_glide::{
-    download::{Download, Progress},
+    download::{self, Download, Photo, Progress},
     settings::Settings,
 };
 use eframe::egui;
@@ -28,6 +28,7 @@ pub fn open(assets: PathBuf) -> Result<()> {
                 download: None,
                 download_status: String::new(),
                 quality: 90,
+                photo_picker: None,
             }))
         }),
     )
@@ -41,6 +42,73 @@ struct Options {
     download: Option<Download>,
     download_status: String,
     quality: u8,
+    photo_picker: Option<Vec<(Photo, bool)>>,
+}
+
+impl Options {
+    fn show_photo_picker(&mut self, ctx: &egui::Context) {
+        let Some(choices) = &mut self.photo_picker else {
+            return;
+        };
+        let modal = egui::Modal::new(egui::Id::new("nasa_photos")).show(ctx, |ui| {
+            ui.heading("Download NASA photos");
+            egui::Grid::new("nasa_photo_catalog")
+                .striped(true)
+                .show(ui, |ui| {
+                    for heading in ["Photo / object", "Resolution (px)", "JPEG size"] {
+                        ui.strong(heading);
+                    }
+                    ui.end_row();
+                    for (photo, checked) in choices.iter_mut() {
+                        ui.vertical(|ui| {
+                            ui.checkbox(checked, &photo.title);
+                            ui.small(&photo.object);
+                        });
+                        ui.label(format!("{} × {}", photo.width, photo.height));
+                        ui.label(download::download_size(photo.bytes));
+                        ui.end_row();
+                    }
+                });
+            let selected: Vec<_> = choices.iter().filter(|(_, checked)| *checked).collect();
+            let bytes = selected.iter().map(|(photo, _)| photo.bytes).sum();
+            ui.label(format!(
+                "{} selected · {} total",
+                selected.len(),
+                download::download_size(bytes)
+            ));
+            ui.horizontal(|ui| {
+                let cancel = ui.button("Cancel").clicked();
+                let download = ui
+                    .add_enabled(!selected.is_empty(), egui::Button::new("Download selected"))
+                    .clicked();
+                (
+                    cancel,
+                    download.then(|| {
+                        selected
+                            .into_iter()
+                            .map(|(photo, _)| photo.id.clone())
+                            .collect::<Vec<_>>()
+                    }),
+                )
+            })
+            .inner
+        });
+        if modal.inner.0 || modal.inner.1.is_some() || modal.should_close() {
+            self.photo_picker = None;
+        }
+        if let Some(selected) = modal.inner.1 {
+            self.error = None;
+            self.download_status.clear();
+            match Download::start(self.settings.photo_folder.clone(), self.quality, &selected) {
+                Ok(download) => {
+                    self.download = Some(download);
+                    self.download_status = "Starting NASA download…".into();
+                    ctx.request_repaint();
+                }
+                Err(error) => self.error = Some(format!("{error:#}")),
+            }
+        }
+    }
 }
 
 impl eframe::App for Options {
@@ -126,14 +194,11 @@ impl eframe::App for Options {
                         download.stop();
                     }
                 } else {
-                    if ui.button("Download from NASA").clicked() {
-                        self.error = None;
-                        self.download_status.clear();
-                        match Download::start(self.settings.photo_folder.clone(), self.quality) {
-                            Ok(download) => {
-                                self.download = Some(download);
-                                self.download_status = "Starting NASA download…".into();
-                                ctx.request_repaint();
+                    if ui.button("Download from NASA…").clicked() {
+                        match download::catalog() {
+                            Ok(photos) => {
+                                self.photo_picker =
+                                    Some(photos.into_iter().map(|photo| (photo, false)).collect());
                             }
                             Err(error) => self.error = Some(format!("{error:#}")),
                         }
@@ -143,7 +208,7 @@ impl eframe::App for Options {
                 }
             });
             if self.download_status.is_empty() {
-                ui.label("Downloads Carina and Orion (1.5 GB), then prepares tiled TIFFs.");
+                ui.label("Choose NASA images to download and prepare as tiled TIFFs.");
             } else {
                 ui.label(&self.download_status);
             }
@@ -248,5 +313,6 @@ impl eframe::App for Options {
                 }
             });
         });
+        self.show_photo_picker(ctx);
     }
 }

@@ -45,7 +45,7 @@ The decoder accepts tiled, top-left, interleaved RGB TIFFs with eight bits per c
 
 ## Use full-resolution Roman images
 
-In **Settings → Photos**, set **JPEG quality (%)** and click **Download from NASA**. The app downloads both full-resolution JPEGs and prepares JPEG-compressed BigTIFFs with tiles and overview levels in the selected folder, or in **Pictures/Deep Sky Glide** when using a playlist. The originals total about 1.5 GB. Allow several gigabytes of free space for the originals, TIFFs and temporary files. The panel shows download and conversion progress. **Stop Download** discards the current partial file and keeps completed files. When both photos are ready, click **Save** to use the folder for playback.
+In **Settings → Photos**, set **JPEG quality (%)** and click **Download from NASA**. Check the photos you want, review the resolution and JPEG download size, then click **Download Selected**. The catalog covers Roman’s first release, including the 50% JPEG of the Milky Way core and the Beta Carinae still. The app prepares tiled BigTIFFs with overview levels in the selected folder, or in **Pictures/Deep Sky Glide** when using a playlist. The displayed sizes cover the source JPEGs. Allow additional space for TIFFs and temporary files. **Stop Download** discards the current partial file and keeps completed files. Click **Save** to use the folder for playback.
 
 The downloader requires Python 3, `curl`, and `vips` on your PATH. On macOS, it also looks in the usual Homebrew and MacPorts locations. On Windows, restart the app after changing PATH. These tools are needed only for downloading and converting, which you can also run from a source checkout. [Install libvips](https://www.libvips.org/install.html)
 
@@ -53,7 +53,7 @@ The downloader requires Python 3, `curl`, and `vips` on your PATH. On macOS, it 
 python3 scripts/prepare_roman.py all
 ```
 
-The default download folder is `Pictures/Deep Sky Glide` in your home folder. Pass a different folder after `all` to override it. On Windows in PowerShell, use `py scripts/prepare_roman.py all`. Use `carina` or `orion` in place of `all` to prepare just one image. Rerunning the command reuses existing TIFFs and complete JPEG downloads in the chosen folder.
+The default download folder is `Pictures/Deep Sky Glide` in your home folder. Pass a different folder after `all` to override it. On Windows in PowerShell, use `py scripts/prepare_roman.py all`. Use a photo ID such as `carina` or `beta-carinae` in place of `all` to prepare just one image, or repeat `--select PHOTO` with `all` to choose several. Rerunning the command reuses existing TIFFs and complete JPEG downloads in the chosen folder.
 
 Set `--quality` to an integer from 0 to 100. The default is 90. A value of 0 uses quality 1, the minimum supported by libvips. TIFF filenames include the JPEG quality, so changing it creates a separate TIFF and reuses the downloaded JPEG. For example, `python3 scripts/prepare_roman.py orion "$HOME/Pictures/Roman" --quality 75` writes `Orion-full-jpeg75.tif`.
 

@@ -1,6 +1,6 @@
 use crate::{
     Player,
-    download::{Download, Progress},
+    download::{self, Download, Progress},
     settings::Settings,
 };
 use serde_json::{Value, json};
@@ -130,9 +130,25 @@ fn settings_reply(operation: impl FnOnce() -> anyhow::Result<Value>) -> *mut c_c
 }
 
 #[unsafe(no_mangle)]
+extern "C" fn roman_download_catalog() -> *mut c_char {
+    settings_reply(|| {
+        Ok(json!(
+            download::catalog()?
+                .into_iter()
+                .map(|photo| {
+                    let size = download::download_size(photo.bytes);
+                    json!({ "photo": photo, "size": size })
+                })
+                .collect::<Vec<_>>()
+        ))
+    })
+}
+
+#[unsafe(no_mangle)]
 unsafe extern "C" fn roman_start_download(
     folder: *const c_char,
     quality: u8,
+    selected: *const c_char,
     handle: &mut *mut Download,
 ) -> *mut c_char {
     settings_reply(|| {
@@ -142,7 +158,10 @@ unsafe extern "C" fn roman_start_download(
             // AppKit keeps the null-terminated path valid for this call.
             Some(unsafe { CStr::from_ptr(folder) }.to_str()?.into())
         };
-        *handle = Box::into_raw(Box::new(Download::start(folder, quality)?));
+        anyhow::ensure!(!selected.is_null(), "Choose at least one NASA photo.");
+        let selected = unsafe { CStr::from_ptr(selected) };
+        let photos: Vec<String> = serde_json::from_slice(selected.to_bytes())?;
+        *handle = Box::into_raw(Box::new(Download::start(folder, quality, &photos)?));
         Ok(Value::Null)
     })
 }

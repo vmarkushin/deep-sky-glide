@@ -1,10 +1,37 @@
 use crate::settings::Settings;
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
+use serde::{Deserialize, Serialize};
 use std::{
     io::Read,
     path::PathBuf,
     process::{Child, Command, Stdio},
 };
+
+const CATALOG: &str = include_str!("../scripts/roman_photos.json");
+
+#[derive(Deserialize, Serialize)]
+pub struct Photo {
+    pub id: String,
+    pub title: String,
+    pub object: String,
+    pub width: u32,
+    pub height: u32,
+    pub bytes: u64,
+}
+
+pub fn catalog() -> Result<Vec<Photo>> {
+    serde_json::from_str(CATALOG).context("Could not read the NASA photo catalog")
+}
+
+pub fn download_size(bytes: u64) -> String {
+    if bytes >= 1_000_000_000 {
+        format!("{:.2} GB", bytes as f64 / 1_000_000_000.0)
+    } else if bytes >= 1_000_000 {
+        format!("{:.1} MB", bytes as f64 / 1_000_000.0)
+    } else {
+        format!("{:.0} KB", bytes as f64 / 1_000.0)
+    }
+}
 
 pub enum Progress {
     Running(String),
@@ -21,7 +48,8 @@ pub struct Download {
 }
 
 impl Download {
-    pub fn start(folder: Option<PathBuf>, quality: u8) -> Result<Self> {
+    pub fn start(folder: Option<PathBuf>, quality: u8, photos: &[String]) -> Result<Self> {
+        ensure!(!photos.is_empty(), "Choose at least one NASA photo.");
         let folder = folder
             .filter(|path| !path.as_os_str().is_empty())
             .or_else(Settings::library)
@@ -44,6 +72,8 @@ impl Download {
                 .arg("all")
                 .arg(&folder)
                 .args(["--quality", &quality.to_string(), "--app"])
+                .args(["--catalog", CATALOG])
+                .args(photos.iter().flat_map(|photo| ["--select", photo.as_str()]))
                 .current_dir(std::env::temp_dir())
                 .stdin(Stdio::piped())
                 .stdout(log.as_file().try_clone()?)

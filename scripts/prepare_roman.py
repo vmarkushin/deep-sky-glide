@@ -12,19 +12,7 @@ from tempfile import TemporaryDirectory
 from threading import Event, Thread
 
 
-NASA = "https://assets.science.nasa.gov/content/dam/science/missions/rst/releases/2026/12"
-IMAGES = {
-    "carina": (
-        "Carina",
-        "STScI-01M9127D0NP9VQR3GVYXKY7AYM.jpg/jcr:content/renditions/100.jpg",
-        1_297_639_773,
-    ),
-    "orion": (
-        "Orion",
-        "STScI-01M912197P56F57W76FA1F75HH.jpg/jcr:content/renditions/100.jpeg",
-        197_178_216,
-    ),
-}
+NASA = "https://assets.science.nasa.gov/content/dam/science/missions/rst"
 
 
 def check_download(path, expected_size):
@@ -60,9 +48,11 @@ def prepare(image, directory, quality, stopped=None):
 
     if stopped is not None and stopped.is_set():
         raise InterruptedError("Download stopped.")
-    name, rendition, expected_size = IMAGES[image]
-    source = directory / f"{name}-NASA-100.jpg"
-    output = directory / f"{name}-full-jpeg{quality}.tif"
+    name, rendition, expected_size = (image[key] for key in ("title", "rendition", "bytes"))
+    stem, scale = image["stem"], image.get("scale", "100")
+    source = directory / f"{stem}-NASA-{scale}.jpg"
+    label = {"100": "full", "50": "res50"}.get(scale, scale)
+    output = directory / f"{stem}-{label}-jpeg{quality}.tif"
     if output.is_file():
         report(f"Using existing TIFF for {name}")
         return output
@@ -131,7 +121,7 @@ def prepare(image, directory, quality, stopped=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("image", choices=[*IMAGES, "all"])
+    parser.add_argument("image", help="Photo ID or 'all'")
     parser.add_argument(
         "directory",
         nargs="?",
@@ -141,7 +131,15 @@ def main():
     )
     parser.add_argument("--quality", type=int, default=90, help="JPEG quality from 0 to 100 (default 90)")
     parser.add_argument("--app", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--catalog", help=argparse.SUPPRESS)
+    parser.add_argument("--select", action="append", metavar="PHOTO", help="Download only this photo when using 'all'; repeat to select several")
     args = parser.parse_args()
+    catalog = json.loads(args.catalog or Path(__file__).with_name("roman_photos.json").read_text(encoding="utf-8"))
+    images = {photo["id"]: photo for photo in catalog}
+    selected = list(dict.fromkeys(args.select)) if args.select else list(images) if args.image == "all" else [args.image]
+    for image in selected:
+        if image not in images:
+            parser.error(f"Unknown photo {image!r}. Choose from: {', '.join(images)}")
     if not 0 <= args.quality <= 100:
         parser.error("--quality must be between 0 and 100")
     quality = max(1, args.quality)
@@ -159,8 +157,7 @@ def main():
             Thread(target=watch_parent, daemon=True).start()
         directory = args.directory.resolve()
         directory.mkdir(parents=True, exist_ok=True)
-        images = IMAGES if args.image == "all" else [args.image]
-        paths = [prepare(image, directory, quality, stopped).as_posix() for image in images]
+        paths = [prepare(images[image], directory, quality, stopped).as_posix() for image in selected]
     except InterruptedError as error:
         parser.exit(1, f"{error}\n")
     except ValueError as error:
