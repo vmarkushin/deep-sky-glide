@@ -42,29 +42,29 @@ The decoder accepts tiled, top-left, interleaved RGB TIFFs with eight bits per c
 
 ## Use full-resolution Roman images
 
-1. Open **Downloads** on the NASA image page. Choose the **100%** JPEG for full pixel dimensions or **100% Cropped** for the cropped view at native scale. The cropped releases leave out much of the dark mosaic border. For an archival copy of the rendered color mosaic, choose **Full Res (For Print)** TIFF. The science products are available separately through MAST. [Roman first images](https://www.nasa.gov/news-release/nasa-releases-first-images-from-nancy-grace-roman-space-telescope/) · [Carina downloads](https://science.nasa.gov/asset/roman/carina-nebula-complex/) · [Orion downloads](https://science.nasa.gov/asset/roman/orion-nebula/) · [Roman science data](https://roman-docs.stsci.edu/data-handbook/accessing-wfi-data)
+From the source checkout, run the helper with Python 3, `curl`, and `vips` available on your PATH. It downloads the full-resolution NASA display JPEG and prepares a JPEG-compressed BigTIFF with tiles and overview levels. Allow several gigabytes of free space for the originals and TIFFs. [Install libvips](https://www.libvips.org/install.html)
 
-2. Convert the downloaded color JPEG once, keeping the source and output as separate files. Give the output a new name in a folder you own outside the app. The command keeps the source resolution and writes 512-pixel tiles with progressively smaller overview pages. Full-resolution output can take substantial disk space. [Install libvips](https://www.libvips.org/install.html)
+```sh
+python3 scripts/prepare_roman.py all "$HOME/Pictures/Roman"
+```
 
-   ```sh
-   vips tiffsave "Orion-original.jpg" "Orion-full.tif" --bigtiff --tile --tile-width 512 --tile-height 512 --pyramid --compression deflate
-   ```
+On Windows in PowerShell, use `py scripts/prepare_roman.py all "$env:USERPROFILE/Pictures/Roman"`. Use `carina` or `orion` in place of `all` to prepare just one image. Rerunning the command reuses existing TIFFs and complete JPEG downloads in the chosen folder.
 
-   On Windows, use the full path to `vips.exe` if its directory is outside your PATH. Deep Sky Glide reads the prepared tiled, 8-bit RGB TIFF.
+Set `--quality` to an integer from 0 to 100. The default is 90. A value of 0 uses quality 1, the minimum supported by libvips. TIFF filenames include the JPEG quality, so changing it creates a separate TIFF and reuses the downloaded JPEG. For example, `python3 scripts/prepare_roman.py orion "$HOME/Pictures/Roman" --quality 75` writes `Orion-full-jpeg75.tif`.
 
-3. Open **Settings**, then replace the existing `photos` array with only the paths you want to show. Use an absolute path to each prepared TIFF. On macOS and Linux, for example
+For quality below 90, use libvips with the `tiffsave --rgbjpeg` option or install `tiffcp` from [libtiff](https://libtiff.gitlab.io/libtiff/). The helper uses `tiffcp` with older versions of libvips to preserve the RGB tile layout and may need several extra gigabytes of temporary space. Your original and the completed TIFF stay in the chosen folder.
 
-   ```toml
-   photos = ["/path/to/astronomy/Orion-full.tif"]
-   ```
+Open **Settings**, replace the existing `photos` array with the line printed by the helper, and restart the preview or saver. The list plays in the order you enter and replaces the demo list. Add `"Carina.tif"` or `"Orion.tif"` to the list whenever you want a bundled image back.
 
-   On Windows use a drive letter and forward slashes in the TOML string.
+### Prepare a JPEG manually
 
-   ```toml
-   photos = ["D:/Astronomy/Orion-full.tif"]
-   ```
+Open **Downloads** on the NASA image page and choose the **100%** JPEG for full resolution or **100% Cropped** to leave out much of the dark mosaic border. NASA also offers **Full Res (For Print)** TIFFs for archival use. The science products are available separately through MAST. [Carina downloads](https://science.nasa.gov/asset/roman/carina-nebula-complex/) · [Orion downloads](https://science.nasa.gov/asset/roman/orion-nebula/) · [Roman science data](https://roman-docs.stsci.edu/data-handbook/accessing-wfi-data)
 
-   Save and restart the preview or saver. The list plays in the order you enter and replaces the demo list. Leave the demo files where they are. Add `"Carina.tif"` or `"Orion.tif"` to the list whenever you want a bundled image back.
+```sh
+vips tiffsave "Orion-original.jpg" "Orion-full-jpeg90.tif" --bigtiff --tile --tile-width 512 --tile-height 512 --pyramid --compression jpeg --Q 90
+```
+
+Use `--compression deflate` in place of `--compression jpeg --Q 90` to avoid further lossy compression. The result can be substantially larger. Use absolute paths in `photos`, such as `"/path/to/astronomy/Orion-full-jpeg90.tif"` on macOS or Linux and `"D:/Astronomy/Orion-full-jpeg90.tif"` on Windows.
 
 ## Build from source
 
