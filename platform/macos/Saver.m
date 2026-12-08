@@ -13,11 +13,11 @@ extern void roman_drop(void *player);
 extern bool roman_edit_settings(void);
 extern double roman_interval(void);
 
-@interface RomanGlideView : ScreenSaverView
+@interface DeepSkyGlideView : ScreenSaverView
 - (void)nextPhoto;
 @end
 
-@implementation RomanGlideView {
+@implementation DeepSkyGlideView {
     void *_player;
     NSView *_canvas;
     BOOL _failed;
@@ -72,7 +72,7 @@ extern double roman_interval(void);
     if (_settings) return _settings;
     _settings = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 340, 126)
         styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
-    _settings.title = @"Roman Glide Settings";
+    _settings.title = @"Deep Sky Glide Settings";
     NSTextField *label = [NSTextField wrappingLabelWithString:
         @"Set the photo list, flight speed, and transition duration. Changes take effect the next time the saver starts."];
     label.frame = NSMakeRect(20, 52, 300, 54);

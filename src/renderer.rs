@@ -68,7 +68,7 @@ impl Renderer {
             compatible_surface: Some(&surface),
             ..Default::default()
         }))
-        .context("No graphics adapter for Roman Glide")?;
+        .context("No graphics adapter for Deep Sky Glide")?;
         let (device, queue) = pollster::block_on(adapter.request_device(&w::DeviceDescriptor {
             required_limits: w::Limits::downlevel_defaults().using_resolution(adapter.limits()),
             ..Default::default()

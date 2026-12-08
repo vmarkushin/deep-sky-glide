@@ -8,8 +8,8 @@ fi
 here="$(cd "$(dirname "$0")" && pwd)"
 output="$1"
 assets="$2"
-saver="$output/Roman Glide.saver"
-preview="$output/Roman Glide Preview.app"
+saver="$output/Deep Sky Glide.saver"
+preview="$output/Deep Sky Glide Preview.app"
 mkdir -p "$saver/Contents/MacOS" "$saver/Contents/Resources/Assets" "$preview/Contents/MacOS"
 cp "$here/Saver.plist" "$saver/Contents/Info.plist"
 cp "$here/Preview.plist" "$preview/Contents/Info.plist"
@@ -20,16 +20,16 @@ library="$3"
 if [[ $# = 4 ]]; then
   architectures+=(-arch x86_64)
   scratch="$(mktemp -d)"
-  trap 'rm -f "$scratch/libroman_glide.a"; rmdir "$scratch"' EXIT
-  library="$scratch/libroman_glide.a"
+  trap 'rm -f "$scratch/libdeep_sky_glide.a"; rmdir "$scratch"' EXIT
+  library="$scratch/libdeep_sky_glide.a"
   lipo -create "$3" "$4" -output "$library"
 fi
 clang "${architectures[@]}" -mmacosx-version-min=13.0 -fobjc-arc -bundle -O2 "$here/Saver.m" "$library" \
   -framework ScreenSaver -framework AppKit -framework Metal -framework QuartzCore \
   -framework Security -framework IOKit -framework CoreGraphics -framework CoreFoundation \
-  -framework Foundation -o "$saver/Contents/MacOS/RomanGlide"
+  -framework Foundation -o "$saver/Contents/MacOS/DeepSkyGlide"
 clang "${architectures[@]}" -mmacosx-version-min=13.0 -fobjc-arc -O2 "$here/Preview.m" \
-  -framework ScreenSaver -framework AppKit -o "$preview/Contents/MacOS/RomanGlidePreview"
+  -framework ScreenSaver -framework AppKit -o "$preview/Contents/MacOS/DeepSkyGlidePreview"
 codesign --force --sign - "$saver"
 codesign --force --sign - "$preview"
 codesign --verify --strict "$saver"

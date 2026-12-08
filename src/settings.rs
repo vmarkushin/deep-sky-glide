@@ -2,10 +2,16 @@ use anyhow::{Context, Result, ensure};
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use std::{
+    ffi::OsString,
     fs,
     path::{Path, PathBuf},
     process::Command,
 };
+
+pub fn app_env(name: &str) -> Option<OsString> {
+    std::env::var_os(format!("DEEP_SKY_GLIDE_{name}"))
+        .or_else(|| std::env::var_os(format!("ROMAN_GLIDE_{name}")))
+}
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -31,9 +37,10 @@ impl Default for Settings {
 
 impl Settings {
     pub fn path() -> Result<PathBuf> {
-        if let Some(path) = std::env::var_os("ROMAN_GLIDE_CONFIG") {
+        if let Some(path) = app_env("CONFIG") {
             return Ok(path.into());
         }
+        // Keep the existing configuration directory after the rename.
         let dirs = ProjectDirs::from("org", "RomanGlide", "RomanGlide")
             .context("No user configuration directory")?;
         Ok(dirs.config_dir().join("settings.toml"))

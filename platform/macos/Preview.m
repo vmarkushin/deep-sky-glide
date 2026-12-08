@@ -1,7 +1,7 @@
 #import <AppKit/AppKit.h>
 #import <ScreenSaver/ScreenSaver.h>
 
-@interface ScreenSaverView (RomanGlidePreview)
+@interface ScreenSaverView (DeepSkyGlidePreview)
 - (void)nextPhoto;
 @end
 
@@ -14,11 +14,11 @@
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     NSString *directory = NSBundle.mainBundle.bundlePath.stringByDeletingLastPathComponent;
-    NSBundle *bundle = [NSBundle bundleWithPath:[directory stringByAppendingPathComponent:@"Roman Glide.saver"]];
+    NSBundle *bundle = [NSBundle bundleWithPath:[directory stringByAppendingPathComponent:@"Deep Sky Glide.saver"]];
     Class type = bundle.principalClass;
     if (!type || ![type isSubclassOfClass:ScreenSaverView.class]) {
         NSAlert *error = [NSAlert new];
-        error.messageText = @"Place Roman Glide Preview next to Roman Glide.saver.";
+        error.messageText = @"Place Deep Sky Glide Preview next to Deep Sky Glide.saver.";
         [error runModal];
         [NSApp terminate:nil];
         return;
@@ -29,15 +29,15 @@
     self.window = [[NSWindow alloc] initWithContentRect:viewport styleMask:
         NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
         NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
-    self.window.title = @"Roman Glide";
+    self.window.title = @"Deep Sky Glide";
     self.window.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary;
     self.window.contentView = self.saver;
 
     NSMenu *main = [NSMenu new], *app = [NSMenu new], *view = [NSMenu new];
-    [[main addItemWithTitle:@"Roman Glide" action:NULL keyEquivalent:@""] setSubmenu:app];
+    [[main addItemWithTitle:@"Deep Sky Glide" action:NULL keyEquivalent:@""] setSubmenu:app];
     [[main addItemWithTitle:@"View" action:NULL keyEquivalent:@""] setSubmenu:view];
     [app addItemWithTitle:@"Settings…" action:@selector(settings:) keyEquivalent:@","].target = self;
-    [app addItemWithTitle:@"Quit Roman Glide" action:@selector(terminate:) keyEquivalent:@"q"];
+    [app addItemWithTitle:@"Quit Deep Sky Glide" action:@selector(terminate:) keyEquivalent:@"q"];
     NSMenuItem *next = [view addItemWithTitle:@"Next photo" action:@selector(next:) keyEquivalent:@"n"];
     next.keyEquivalentModifierMask = 0;
     next.target = self;

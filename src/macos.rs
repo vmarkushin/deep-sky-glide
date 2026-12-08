@@ -10,11 +10,11 @@ fn ffi<T: Copy>(fallback: T, operation: impl FnOnce() -> anyhow::Result<T>) -> T
     match catch_unwind(AssertUnwindSafe(operation)) {
         Ok(Ok(value)) => value,
         Ok(Err(error)) => {
-            eprintln!("Roman Glide: {error:#}");
+            eprintln!("Deep Sky Glide: {error:#}");
             fallback
         }
         Err(_) => {
-            eprintln!("Roman Glide: renderer stopped after an internal error");
+            eprintln!("Deep Sky Glide: renderer stopped after an internal error");
             fallback
         }
     }

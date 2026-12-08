@@ -20,7 +20,7 @@ pub(crate) struct Diagnostics {
 
 impl Diagnostics {
     pub fn enabled() -> Option<Self> {
-        std::env::var_os("ROMAN_GLIDE_DIAGNOSTICS")?;
+        crate::settings::app_env("DIAGNOSTICS")?;
         let now = Instant::now();
         Some(Self {
             started: now,

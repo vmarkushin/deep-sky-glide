@@ -3,7 +3,10 @@
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 use anyhow::ensure;
 use anyhow::{Context, Result};
-use roman_glide::{Player, settings::Settings};
+use deep_sky_glide::{
+    Player,
+    settings::{Settings, app_env},
+};
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -100,7 +103,7 @@ impl Saver {
     }
 
     fn create_windows(&mut self, event_loop: &ActiveEventLoop) -> Result<()> {
-        let attrs = Window::default_attributes().with_title("Roman Glide");
+        let attrs = Window::default_attributes().with_title("Deep Sky Glide");
         match self.mode {
             Mode::Preview => self.create(
                 event_loop,
@@ -293,7 +296,7 @@ fn parse_handle(input: &str) -> Result<usize> {
 }
 
 fn assets_dir() -> Result<PathBuf> {
-    if let Some(path) = std::env::var_os("ROMAN_GLIDE_ASSETS") {
+    if let Some(path) = app_env("ASSETS") {
         return Ok(path.into());
     }
     let executable = std::env::current_exe()?;
@@ -344,9 +347,8 @@ fn run() -> Result<()> {
         builder.build()?
     };
     let now = Instant::now();
-    let stop_at = std::env::var("ROMAN_GLIDE_EXIT_AFTER")
-        .ok()
-        .and_then(|text| text.parse::<u64>().ok())
+    let stop_at = app_env("EXIT_AFTER")
+        .and_then(|text| text.to_str()?.parse::<u64>().ok())
         .map(|seconds| now + Duration::from_secs(seconds.min(3600)));
     let mut saver = Saver {
         mode,
@@ -371,7 +373,7 @@ fn main() -> std::process::ExitCode {
     match run() {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("Roman Glide: {error:#}");
+            eprintln!("Deep Sky Glide: {error:#}");
             std::process::ExitCode::FAILURE
         }
     }
