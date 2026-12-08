@@ -4,7 +4,7 @@ Offline astronomy screensaver. The camera keeps drifting while it zooms, curves 
 
 ## Download and install
 
-Open the latest release and choose your operating system under **Assets**. Extract the whole archive to a folder you can keep. The included Carina and Orion photos are ready to play, including offline. [GitHub Releases](https://github.com/vmarkushin/deep-sky-glide/releases/latest)
+Open the latest release and download the macOS or Windows archive under **Assets**. Extract the whole archive to a folder you can keep. The included Carina and Orion photos are ready to play, including offline. Linux users can follow the source build steps below. [GitHub Releases](https://github.com/vmarkushin/deep-sky-glide/releases/latest)
 
 ### macOS · Apple silicon and Intel
 
@@ -25,17 +25,18 @@ In the preview, press **N** for the next photo or **⌘,** for settings. The ins
 
 Windows saves the path to the installed `.scr`. Run **Install** again if you move the folder. [Windows screensaver settings](https://support.microsoft.com/en-us/windows/experience/configure-a-screen-saver-in-windows)
 
-### Linux · x86-64
+### Linux · Build from source
 
-1. Download **DeepSkyGlide-Linux-x86_64.tar.gz** and extract it with your archive manager. Keep **Assets** next to **deep-sky-glide**.
-2. To try it, open the extracted folder in your file manager, right-click in the folder and choose **Open in Terminal**, then paste `./deep-sky-glide --preview`. You can also launch **deep-sky-glide** from file managers that run executable files.
-3. Use `./deep-sky-glide --saver` for full screen or `./deep-sky-glide --settings` for settings. In the preview, press **S** for settings, **N** for the next photo, **Space** to pause, or **Esc** to close.
+1. Install Rust 1.88 or newer and a system linker. On Debian or Ubuntu, install the linker and build tools with `sudo apt install build-essential pkg-config`. [Install Rust](https://rustup.rs/)
+2. Download and extract **Source code (zip)** from the release. Open a terminal in the extracted source folder and run `cargo build --release --locked`.
+3. Download and extract the Windows archive to get the bundled photos. Copy its **Assets** folder into **target/release** beside **deep-sky-glide**. To use your own prepared TIFFs, open settings and choose their folder instead.
+4. Run `./target/release/deep-sky-glide --preview`. Use `--saver` for full screen or `--settings` for settings. In the preview, press **S** for settings, **N** for the next photo, **Space** to pause, or **Esc** to close.
 
-Requires glibc 2.36 or newer and the normal graphics drivers for your desktop. For automatic start on X11, add the absolute path to `deep-sky-glide` to the `programs` list in `~/.xscreensaver`, then choose it in XScreenSaver. On Wayland, run it fullscreen and use your compositor’s idle command if available. The desktop handles screen locking. [XScreenSaver configuration](https://man.archlinux.org/man/xscreensaver.1#CONFIGURATION)
+Playback uses your desktop’s graphics drivers. For automatic start on X11, add the absolute path to `deep-sky-glide` to the `programs` list in `~/.xscreensaver`, then choose it in XScreenSaver. On Wayland, run it fullscreen and use your compositor’s idle command if available. The desktop handles screen locking. [XScreenSaver configuration](https://man.archlinux.org/man/xscreensaver.1#CONFIGURATION)
 
 ## Settings
 
-Open **Options** from the system screen saver settings on macOS or Windows. On Linux, run `./deep-sky-glide --settings`. Press **S** in the Windows or Linux preview to open the same settings window. Restart the Windows or Linux preview after saving.
+Open **Options** from the system screen saver settings on macOS or Windows. On Linux, run `./target/release/deep-sky-glide --settings`. Press **S** in the Windows or Linux preview to open the same settings window. Restart the Windows or Linux preview after saving.
 
 | Setting | Default | Range or format |
 | --- | --- | --- |
