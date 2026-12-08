@@ -1,0 +1,49 @@
+# Roman Glide
+
+Offline astronomy screensaver. The camera keeps drifting while it zooms, curves away from the edges, and dissolves between the Carina and Orion nebulae. By default each photograph plays for 90 seconds followed by a 6-second dissolve. During the dissolve both cameras keep moving. The incoming photo is prepared before the dissolve starts.
+
+Download the macOS, Windows, or Linux package from [GitHub Releases](https://github.com/vmarkushin/roman-glide/releases). Each package includes the two prepared TIFFs. On macOS they are inside `Roman Glide.saver/Contents/Resources/Assets`.
+
+## macOS
+
+Keep **Roman Glide Preview.app** and **Roman Glide.saver** together. Open the preview app to watch immediately. Press **N** for the next photo or **⌘,** for settings.
+
+To install the saver, open **Roman Glide.saver** in Finder and follow System Settings, or copy it into your user Screen Savers directory `~/Library/Screen Savers/` and select Roman Glide in System Settings. The package contains Apple silicon and Intel code and is locally signed. System Settings installation and an idle-triggered session still need checking on the target Mac.
+
+## Windows
+
+Extract the whole Windows archive. Keep the **Assets** folder next to **Roman Glide.scr**. To install it, right-click the SCR file and choose **Install**, then select Roman Glide in the Screen Saver Settings dialog. That dialog can call `/s` (fullscreen), `/p <HWND>` (embedded preview) and `/c` (settings). You can run the executable with `--preview` for a separate window. The package targets x64 Windows. The build has not been run on Windows.
+
+## Linux
+
+Extract the x86-64 archive on a system with glibc 2.36 or later. Keep **Assets** next to the executable.
+
+- `./roman-glide --preview` opens a window.
+- `./roman-glide --saver` opens a full-screen saver on each available display and exits on activity.
+- `./roman-glide --settings` opens the configuration.
+- For XScreenSaver on X11, add the absolute path to `roman-glide` to the `programs` list in your `~/.xscreensaver` configuration. XScreenSaver supplies the parent window.
+- On Wayland, use `--saver` as a full-screen app. Pair it with an idle command for your compositor if it supports one. Your desktop still handles locking.
+
+In the windowed preview, press **N** to change photo, **Space** to pause, or **Esc** to close. Linux was tested against an X11 desktop and an embedded XScreenSaver-style parent in Xvfb. Native Wayland was not exercised.
+
+## Settings
+
+Settings opens a TOML file in a text editor. Restart the preview or saver after editing.
+
+| Setting | Default | Range or format |
+| --- | --- | --- |
+| `speed` | 1.0 | 0.25 to 2.0 |
+| `photo_seconds` | 90.0 | 2 to 3600 seconds |
+| `fade_seconds` | 6.0 | 0.5 to 30 seconds |
+| `frames_per_second` | 60 | 24 to 120 |
+| `photos` | Carina and Orion | List of tiled TIFFs in play order. Use absolute paths or paths relative to Assets. |
+
+The decoder accepts tiled, top-left, interleaved RGB TIFFs with eight bits per channel. Decreasing-size TIFF pages act as detail levels. When the smallest overview fits in memory, it keeps the camera moving while detailed tiles load. Both included photos have an overview. The sources are NASA's [Carina Nebula Complex](https://science.nasa.gov/asset/roman/carina-nebula-complex/) and [Orion Nebula](https://science.nasa.gov/asset/roman/orion-nebula/). Image credit goes to NASA, STScI and Caltech/IPAC.
+
+## Build from source
+
+Run `cargo build --release --locked` and `cargo test --locked` with Rust 1.88 or newer. To run from Cargo, set `ROMAN_GLIDE_ASSETS` to the Assets directory from a release. The Windows release builds the same executable and gives it the SCR extension. On macOS, build the static library and pass it and the asset directory to `platform/macos/package.sh`. Pass the Intel static library as the fourth argument to make a universal bundle.
+
+Set `ROMAN_GLIDE_DIAGNOSTICS=1` before launching the executable to log frame counts, callback gaps, skipped presentations, and use of the low-detail overview to standard error. Each summary covers about ten seconds. Gaps of 250 ms or longer also get a separate log entry.
+
+The shared Rust code implements camera motion, TIFF decoding, detail selection, scheduling, configuration and GPU blending. Windows and Linux share the window driver. The macOS ScreenSaverView calls the same Rust player through a small native adapter.

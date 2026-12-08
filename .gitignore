@@ -1,0 +1,5 @@
+/target/
+/Releases/
+/Monitoring/
+/Assets/
+.DS_Store

@@ -1,0 +1,29 @@
+[package]
+name = "roman-glide"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+anyhow = "1.0"
+bytemuck = { version = "1.23", features = ["derive"] }
+directories = "6.0"
+pollster = "0.4"
+serde = { version = "1.0", features = ["derive"] }
+tiff = "0.11"
+toml = "0.9"
+wgpu = "26.0"
+winit = "0.30"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = "0.13"
+
+[profile.release]
+lto = "thin"
+strip = "debuginfo"
