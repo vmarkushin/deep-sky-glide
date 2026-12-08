@@ -8,6 +8,10 @@
 extern char *roman_read_settings(bool defaults);
 extern char *roman_save_settings(const char *data, const char *assets);
 extern void roman_free_settings(char *reply);
+extern char *roman_start_download(const char *folder, uint8_t quality, void **download);
+extern char *roman_poll_download(void *download);
+extern void roman_stop_download(void *download);
+extern void roman_drop_download(void *download);
 
 static NSDictionary *readReply(char *reply) {
     if (!reply) return @{@"error": @"The settings could not be accessed."};
@@ -32,6 +36,12 @@ static NSDictionary *readReply(char *reply) {
     NSButton *_remove;
     NSButton *_up;
     NSButton *_down;
+    NSButton *_downloadButton;
+    NSButton *_saveButton;
+    NSTextField *_quality;
+    NSTextField *_downloadStatus;
+    void *_download;
+    NSTimer *_downloadTimer;
 }
 
 - (instancetype)initWithAssets:(NSString *)assets didSave:(void (^)(void))didSave {
@@ -42,7 +52,7 @@ static NSDictionary *readReply(char *reply) {
     NSArray *titles = @[@"Flight speed (×)", @"Time per photo (seconds)",
                         @"Transition (seconds)", @"Frame rate (fps)"];
     NSArray *ranges = @[@"0.25–2", @"2–3600", @"0.5–30", @""];
-    _panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 530, 421)
+    _panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 530, 483)
         styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
     _panel.title = @"Deep Sky Glide Settings";
 
@@ -89,6 +99,16 @@ static NSDictionary *readReply(char *reply) {
     NSStackView *photoHeader = [NSStackView stackViewWithViews:@[photoTitle, folder]];
     photoHeader.spacing = 12;
 
+    _downloadButton = [NSButton buttonWithTitle:@"Download from NASA" target:self action:@selector(downloadPhotos:)];
+    _quality = [NSTextField textFieldWithString:@"90"];
+    _quality.accessibilityLabel = @"JPEG quality (%)";
+    [_quality.widthAnchor constraintEqualToConstant:44].active = YES;
+    NSStackView *downloadControls = [NSStackView stackViewWithViews:@[_downloadButton,
+        [NSTextField labelWithString:@"JPEG quality (%)"], _quality]];
+    downloadControls.spacing = 8;
+    _downloadStatus = [NSTextField labelWithString:@"Downloads Carina and Orion (1.5 GB), then prepares tiled TIFFs."];
+    _downloadStatus.textColor = NSColor.secondaryLabelColor;
+
     _feedback = [NSTextField wrappingLabelWithString:@""];
     _feedback.maximumNumberOfLines = 3;
     _feedback.textColor = NSColor.systemRedColor;
@@ -97,13 +117,13 @@ static NSDictionary *readReply(char *reply) {
 
     NSButton *cancel = [NSButton buttonWithTitle:@"Cancel" target:self action:@selector(cancel:)];
     cancel.keyEquivalent = @"\e";
-    NSButton *save = [NSButton buttonWithTitle:@"Save" target:self action:@selector(save:)];
-    save.keyEquivalent = @"\r";
+    _saveButton = [NSButton buttonWithTitle:@"Save" target:self action:@selector(save:)];
+    _saveButton.keyEquivalent = @"\r";
     NSView *spacer = [NSView new];
-    NSStackView *actions = [NSStackView stackViewWithViews:@[spacer, cancel, save]];
+    NSStackView *actions = [NSStackView stackViewWithViews:@[spacer, cancel, _saveButton]];
     actions.spacing = 8;
     NSStackView *layout = [NSStackView stackViewWithViews:@[grid, photoHeader, scroll,
-        photoButtons, _feedback, actions]];
+        photoButtons, downloadControls, _downloadStatus, _feedback, actions]];
     layout.orientation = NSUserInterfaceLayoutOrientationVertical;
     layout.alignment = NSLayoutAttributeLeading;
     layout.spacing = 11;
@@ -119,6 +139,63 @@ static NSDictionary *readReply(char *reply) {
         [actions.widthAnchor constraintEqualToAnchor:layout.widthAnchor],
     ]];
     return self;
+}
+
+- (void)dealloc {
+    [_downloadTimer invalidate];
+    roman_drop_download(_download);
+}
+
+- (void)downloadPhotos:(id)sender {
+    if (_download) {
+        roman_stop_download(_download);
+        _downloadButton.enabled = NO;
+        return;
+    }
+    NSScanner *scanner = [NSScanner scannerWithString:_quality.currentEditor.string ?: _quality.stringValue];
+    NSInteger quality;
+    if (![scanner scanInteger:&quality] || !scanner.isAtEnd || quality < 0 || quality > 100) {
+        _feedback.stringValue = @"Enter a JPEG quality from 0 to 100.";
+        [_panel makeFirstResponder:_quality];
+        return;
+    }
+    NSDictionary *reply = readReply(roman_start_download(_photoFolder.fileSystemRepresentation,
+        (uint8_t)quality, &_download));
+    _feedback.stringValue = reply[@"error"] ?: @"";
+    if (!_download) return;
+    _downloadButton.title = @"Stop Download";
+    _saveButton.enabled = NO;
+    _quality.enabled = NO;
+    _downloadStatus.stringValue = @"Starting NASA download…";
+    __weak DeepSkyGlideOptions *weakSelf = self;
+    _downloadTimer = [NSTimer scheduledTimerWithTimeInterval:0.3 repeats:YES block:^(NSTimer *timer) {
+        [weakSelf checkDownload];
+    }];
+}
+
+- (void)checkDownload {
+    NSDictionary *reply = readReply(roman_poll_download(_download));
+    NSDictionary *status = [reply[@"value"] isKindOfClass:NSDictionary.class] ? reply[@"value"] : nil;
+    if (status[@"message"]) {
+        _downloadStatus.stringValue = status[@"message"];
+        return;
+    }
+    [_downloadTimer invalidate];
+    _downloadTimer = nil;
+    roman_drop_download(_download);
+    _download = NULL;
+    _downloadButton.title = @"Download from NASA";
+    _downloadButton.enabled = YES;
+    _saveButton.enabled = YES;
+    _quality.enabled = YES;
+    if (status[@"folder"]) {
+        _photoFolder = status[@"folder"];
+        [self showPhotosSelecting:-1];
+        _downloadStatus.stringValue = @"NASA photos are ready. Save to use this folder.";
+    } else {
+        _feedback.stringValue = reply[@"error"] ?: @"";
+        _downloadStatus.stringValue = reply[@"error"] ? @"Download failed." : @"Download stopped.";
+    }
 }
 
 - (NSPanel *)loadPanel {
@@ -255,6 +332,11 @@ static NSDictionary *readReply(char *reply) {
 }
 
 - (void)cancel:(id)sender {
+    if (_download) {
+        roman_stop_download(_download);
+        _downloadButton.enabled = NO;
+        return;
+    }
     if (_panel.sheetParent) {
         [_panel.sheetParent endSheet:_panel];
     } else {

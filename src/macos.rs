@@ -1,4 +1,8 @@
-use crate::{Player, settings::Settings};
+use crate::{
+    Player,
+    download::{Download, Progress},
+    settings::Settings,
+};
 use serde_json::{Value, json};
 use std::{
     ffi::{CStr, CString, c_char, c_void},
@@ -123,6 +127,47 @@ fn settings_reply(operation: impl FnOnce() -> anyhow::Result<Value>) -> *mut c_c
         };
         Ok(CString::new(serde_json::to_vec(&result)?)?.into_raw())
     })
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn roman_start_download(
+    folder: *const c_char,
+    quality: u8,
+    handle: &mut *mut Download,
+) -> *mut c_char {
+    settings_reply(|| {
+        let folder = if folder.is_null() {
+            None
+        } else {
+            // AppKit keeps the null-terminated path valid for this call.
+            Some(unsafe { CStr::from_ptr(folder) }.to_str()?.into())
+        };
+        *handle = Box::into_raw(Box::new(Download::start(folder, quality)?));
+        Ok(Value::Null)
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn roman_poll_download(download: &mut Download) -> *mut c_char {
+    settings_reply(|| {
+        Ok(match download.poll()? {
+            Progress::Running(message) => json!({ "message": message }),
+            Progress::Ready(folder) => json!({ "folder": folder }),
+            Progress::Stopped => Value::Null,
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn roman_stop_download(download: &mut Download) {
+    download.stop();
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn roman_drop_download(download: *mut Download) {
+    if !download.is_null() {
+        drop(unsafe { Box::from_raw(download) });
+    }
 }
 
 #[unsafe(no_mangle)]

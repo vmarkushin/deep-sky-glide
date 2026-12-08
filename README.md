@@ -45,7 +45,9 @@ The decoder accepts tiled, top-left, interleaved RGB TIFFs with eight bits per c
 
 ## Use full-resolution Roman images
 
-From the source checkout, run the helper with Python 3, `curl`, and `vips` available on your PATH. It downloads the full-resolution NASA display JPEG and prepares a JPEG-compressed BigTIFF with tiles and overview levels. Allow several gigabytes of free space for the originals and TIFFs. [Install libvips](https://www.libvips.org/install.html)
+In **Settings → Photos**, set **JPEG quality (%)** and click **Download from NASA**. The app downloads both full-resolution JPEGs and prepares JPEG-compressed BigTIFFs with tiles and overview levels in the selected folder, or in **Pictures/Deep Sky Glide** when using a playlist. The originals total about 1.5 GB. Allow several gigabytes of free space for the originals, TIFFs and temporary files. The panel shows download and conversion progress. **Stop Download** discards the current partial file and keeps completed files. When both photos are ready, click **Save** to use the folder for playback.
+
+The downloader requires Python 3, `curl`, and `vips` on your PATH. On macOS, it also looks in the usual Homebrew and MacPorts locations. On Windows, restart the app after changing PATH. These tools are needed only for downloading and converting, which you can also run from a source checkout. [Install libvips](https://www.libvips.org/install.html)
 
 ```sh
 python3 scripts/prepare_roman.py all

@@ -3,10 +3,13 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
+from threading import Event, Thread
 
 
 NASA = "https://assets.science.nasa.gov/content/dam/science/missions/rst/releases/2026/12"
@@ -29,19 +32,51 @@ def check_download(path, expected_size):
         raise ValueError(f"{path.name} is not the expected NASA download ({expected_size:,} bytes).")
 
 
-def prepare(image, directory, quality):
+def run(command, stopped, progress=None):
+    if stopped is None:
+        subprocess.run(command, check=True)
+        return
+    if stopped.is_set():
+        raise InterruptedError("Download stopped.")
+    if shutil.which(command[0]) is None:
+        tool = "libvips (vips)" if command[0] == "vips" else command[0]
+        raise RuntimeError(f"Install {tool} and make it available on PATH.")
+    with subprocess.Popen(command, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as process:
+        while not stopped.wait(0.3):
+            if process.poll() is not None:
+                if process.returncode:
+                    raise subprocess.CalledProcessError(process.returncode, command)
+                return
+            if progress:
+                progress()
+        if process.poll() is None:
+            process.kill()
+        raise InterruptedError("Download stopped.")
+
+
+def prepare(image, directory, quality, stopped=None):
+    def report(message):
+        print(f"STATUS {message}" if stopped is not None else message, flush=True)
+
+    if stopped is not None and stopped.is_set():
+        raise InterruptedError("Download stopped.")
     name, rendition, expected_size = IMAGES[image]
     source = directory / f"{name}-NASA-100.jpg"
     output = directory / f"{name}-full-jpeg{quality}.tif"
     if output.is_file():
-        print(f"Using existing TIFF {output}", flush=True)
+        report(f"Using existing TIFF for {name}")
         return output
 
     tiffcp = None
     compression = ["--compression", "jpeg", "--Q", str(quality)]
+    if shutil.which("vips") is None:
+        raise RuntimeError("Install libvips (vips) and make it available on PATH.")
     if quality < 90:
         # Older libvips encodes low-quality JPEG tiles as YCbCr. The saver reads RGB tiles.
-        options = subprocess.check_output(["vips", "tiffsave", "--help-operation"])
+        options = subprocess.check_output(
+            ["vips", "tiffsave", "--help-operation"],
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
         if b"--rgbjpeg" in options:
             compression.append("--rgbjpeg")
         else:
@@ -54,30 +89,42 @@ def prepare(image, directory, quality):
         scratch = Path(scratch)
         if source.exists():
             check_download(source, expected_size)
-            print(f"Using existing JPEG {source}", flush=True)
+            report(f"Using existing JPEG for {name}")
         else:
             partial = scratch / source.name
-            print(f"Downloading {name} from NASA", flush=True)
-            subprocess.run([
+            report(f"Downloading {name} from NASA")
+            last_percent = -1
+
+            def report_download():
+                nonlocal last_percent
+                if partial.exists():
+                    percent = min(100, (100 * partial.stat().st_size) // expected_size)
+                    if percent != last_percent:
+                        last_percent = percent
+                        report(f"Downloading {name} from NASA ({percent}%)")
+
+            run([
                 "curl", "--fail", "--location", "--proto", "=https", "--retry", "3",
+                *(["--silent", "--show-error"] if stopped is not None else []),
+                "--speed-time", "60", "--speed-limit", "1024",
                 "--connect-timeout", "20", "--output", str(partial), f"{NASA}/{rendition}",
-            ], check=True)
+            ], stopped, report_download)
             check_download(partial, expected_size)
             partial.replace(source)
 
-        print(f"Preparing {output}", flush=True)
+        report(f"Preparing tiled TIFF for {name}…")
         prepared = scratch / output.name
         intermediate = scratch / "lossless.tif" if tiffcp else prepared
-        subprocess.run([
+        run([
             "vips", "tiffsave", str(source), str(intermediate), "--bigtiff",
             "--tile", "--tile-width", "512", "--tile-height", "512", "--pyramid",
             *compression,
-        ], check=True)
+        ], stopped)
         if tiffcp:
-            subprocess.run([
+            run([
                 tiffcp, "-8", "-t", "-w", "512", "-l", "512", "-c", f"jpeg:r:{quality}",
                 str(intermediate), str(prepared),
-            ], check=True)
+            ], stopped)
         prepared.replace(output)
     return output
 
@@ -93,6 +140,7 @@ def main():
         help="Directory for originals and TIFFs (default: ~/Pictures/Deep Sky Glide)",
     )
     parser.add_argument("--quality", type=int, default=90, help="JPEG quality from 0 to 100 (default 90)")
+    parser.add_argument("--app", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if not 0 <= args.quality <= 100:
         parser.error("--quality must be between 0 and 100")
@@ -100,16 +148,30 @@ def main():
     if args.quality == 0:
         print("Using JPEG quality 1, the minimum supported by libvips.", flush=True)
     try:
+        stopped = None
+        if args.app:
+            stopped = Event()
+
+            def watch_parent():
+                os.read(sys.stdin.fileno(), 1)
+                stopped.set()
+
+            Thread(target=watch_parent, daemon=True).start()
         directory = args.directory.resolve()
         directory.mkdir(parents=True, exist_ok=True)
         images = IMAGES if args.image == "all" else [args.image]
-        paths = [prepare(image, directory, quality).as_posix() for image in images]
+        paths = [prepare(image, directory, quality, stopped).as_posix() for image in images]
+    except InterruptedError as error:
+        parser.exit(1, f"{error}\n")
     except ValueError as error:
         parser.exit(1, f"{error} Move the existing JPEG aside and retry.\n")
-    except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+    except subprocess.CalledProcessError as error:
+        parser.exit(1, f"{Path(error.cmd[0]).name} failed (exit code {error.returncode}).\n")
+    except (OSError, RuntimeError) as error:
         parser.exit(1, f"Could not prepare NASA images: {error}\n")
-    print("\nPaste the following line into Deep Sky Glide settings and restart the app.")
-    print(f"photos = {json.dumps(paths, ensure_ascii=False)}")
+    if not args.app:
+        print("\nPrepared TIFFs. Choose this folder in Deep Sky Glide settings.")
+        print(f"photos = {json.dumps(paths, ensure_ascii=False)}")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,8 @@
 use anyhow::Result;
-use deep_sky_glide::settings::Settings;
+use deep_sky_glide::{
+    download::{Download, Progress},
+    settings::Settings,
+};
 use eframe::egui;
 use std::path::PathBuf;
 
@@ -22,6 +25,9 @@ pub fn open(assets: PathBuf) -> Result<()> {
                 assets,
                 settings,
                 error,
+                download: None,
+                download_status: String::new(),
+                quality: 90,
             }))
         }),
     )
@@ -32,16 +38,44 @@ struct Options {
     assets: PathBuf,
     settings: Settings,
     error: Option<String>,
+    download: Option<Download>,
+    download_status: String,
+    quality: u8,
 }
 
 impl eframe::App for Options {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if let Some(download) = &mut self.download {
+            match download.poll() {
+                Ok(Progress::Running(message)) => {
+                    self.download_status = message;
+                    ctx.request_repaint_after(std::time::Duration::from_millis(300));
+                }
+                Ok(Progress::Ready(folder)) => {
+                    self.download = None;
+                    self.settings.photo_folder = Some(folder);
+                    self.download_status = "NASA photos are ready. Save to use this folder.".into();
+                }
+                Ok(Progress::Stopped) => {
+                    self.download = None;
+                    self.download_status = "Download stopped.".into();
+                }
+                Err(error) => {
+                    self.download = None;
+                    self.error = Some(format!("{error:#}"));
+                    self.download_status = "Download failed.".into();
+                }
+            }
+        }
         egui::TopBottomPanel::bottom("actions").show(ctx, |ui| {
             if let Some(error) = &self.error {
                 ui.colored_label(ui.visuals().error_fg_color, error);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Save").clicked() {
+                if ui
+                    .add_enabled(self.download.is_none(), egui::Button::new("Save"))
+                    .clicked()
+                {
                     match self.settings.save(&self.assets) {
                         Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
                         Err(error) => self.error = Some(format!("{error:#}")),
@@ -86,6 +120,33 @@ impl eframe::App for Options {
                 });
             ui.separator();
             ui.heading("Photos");
+            ui.horizontal(|ui| {
+                if let Some(download) = &mut self.download {
+                    if ui.button("Stop Download").clicked() {
+                        download.stop();
+                    }
+                } else {
+                    if ui.button("Download from NASA").clicked() {
+                        self.error = None;
+                        self.download_status.clear();
+                        match Download::start(self.settings.photo_folder.clone(), self.quality) {
+                            Ok(download) => {
+                                self.download = Some(download);
+                                self.download_status = "Starting NASA download…".into();
+                                ctx.request_repaint();
+                            }
+                            Err(error) => self.error = Some(format!("{error:#}")),
+                        }
+                    }
+                    ui.label("JPEG quality (%)");
+                    ui.add(egui::DragValue::new(&mut self.quality).range(0..=100));
+                }
+            });
+            if self.download_status.is_empty() {
+                ui.label("Downloads Carina and Orion (1.5 GB), then prepares tiled TIFFs.");
+            } else {
+                ui.label(&self.download_status);
+            }
             ui.horizontal(|ui| {
                 if ui
                     .selectable_label(self.settings.photo_folder.is_some(), "Folder")

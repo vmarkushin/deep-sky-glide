@@ -1,4 +1,5 @@
 mod diagnostics;
+pub mod download;
 mod motion;
 mod player;
 mod renderer;
