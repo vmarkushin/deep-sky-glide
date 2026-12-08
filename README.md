@@ -8,7 +8,9 @@ Download the macOS, Windows, or Linux package from [GitHub Releases](https://git
 
 Keep **Deep Sky Glide Preview.app** and **Deep Sky Glide.saver** together. Open the preview app to watch immediately. Press **N** for the next photo or **⌘,** for settings.
 
-To install the saver, open **Deep Sky Glide.saver** in Finder and follow System Settings, or copy it into your user Screen Savers directory `~/Library/Screen Savers/` and select Deep Sky Glide in System Settings. The package contains Apple silicon and Intel code and is locally signed. System Settings installation and an idle-triggered session still need checking on the target Mac.
+Extract the macOS archive and open **Install Deep Sky Glide.command** next to the saver. The script creates `~/Pictures/Deep Sky Glide` for downloaded images and opens the saver in the standard macOS installer. Choose **Install for this user only** to use `~/Library/Screen Savers/` or **Install for all users** to use `/Library/Screen Savers/`. Then select **Deep Sky Glide** under **System Settings → Wallpaper → Screen Saver → Custom**. The package contains Apple silicon and Intel code and is locally signed.
+
+Click **Options** to change playback and choose a photo folder or individual tiled TIFFs. The picker starts in `~/Pictures/Deep Sky Glide` when that folder exists. Changes apply to the preview when you save and to the screen saver the next time it starts.
 
 ## Windows
 
@@ -28,15 +30,16 @@ In the windowed preview, press **N** to change photo, **Space** to pause, or **E
 
 ## Settings
 
-Settings opens a TOML file in a text editor. Restart the preview or saver after editing.
+Open **Options** from the system screen saver settings on macOS or Windows. On Linux, run `./deep-sky-glide --settings`. Press **S** in the Windows or Linux preview to open the same settings window. Restart the Windows or Linux preview after saving.
 
 | Setting | Default | Range or format |
 | --- | --- | --- |
 | `speed` | 1.0 | 0.25 to 2.0 |
 | `photo_seconds` | 90.0 | 2 to 3600 seconds |
 | `fade_seconds` | 6.0 | 0.5 to 30 seconds |
-| `frames_per_second` | 60 | 24 to 120 |
+| `frames_per_second` | 60 | Any positive whole number. Actual playback is limited by the display and rendering performance. |
 | `photos` | Carina and Orion | List of tiled TIFFs in play order. Use absolute paths or paths relative to Assets. |
+| `photo_folder` | Pictures/Deep Sky Glide when populated on first launch | Folder of tiled TIFFs. Playback reads them in filename order. |
 
 The decoder accepts tiled, top-left, interleaved RGB TIFFs with eight bits per channel. Decreasing-size TIFF pages act as detail levels. When the smallest overview fits in memory, it keeps the camera moving while detailed tiles load. Both included photos have an overview. The sources are NASA's [Carina Nebula Complex](https://science.nasa.gov/asset/roman/carina-nebula-complex/) and [Orion Nebula](https://science.nasa.gov/asset/roman/orion-nebula/). Image credit goes to NASA, STScI and Caltech/IPAC.
 
@@ -45,16 +48,16 @@ The decoder accepts tiled, top-left, interleaved RGB TIFFs with eight bits per c
 From the source checkout, run the helper with Python 3, `curl`, and `vips` available on your PATH. It downloads the full-resolution NASA display JPEG and prepares a JPEG-compressed BigTIFF with tiles and overview levels. Allow several gigabytes of free space for the originals and TIFFs. [Install libvips](https://www.libvips.org/install.html)
 
 ```sh
-python3 scripts/prepare_roman.py all "$HOME/Pictures/Roman"
+python3 scripts/prepare_roman.py all
 ```
 
-On Windows in PowerShell, use `py scripts/prepare_roman.py all "$env:USERPROFILE/Pictures/Roman"`. Use `carina` or `orion` in place of `all` to prepare just one image. Rerunning the command reuses existing TIFFs and complete JPEG downloads in the chosen folder.
+The default download folder is `Pictures/Deep Sky Glide` in your home folder. Pass a different folder after `all` to override it. On Windows in PowerShell, use `py scripts/prepare_roman.py all`. Use `carina` or `orion` in place of `all` to prepare just one image. Rerunning the command reuses existing TIFFs and complete JPEG downloads in the chosen folder.
 
 Set `--quality` to an integer from 0 to 100. The default is 90. A value of 0 uses quality 1, the minimum supported by libvips. TIFF filenames include the JPEG quality, so changing it creates a separate TIFF and reuses the downloaded JPEG. For example, `python3 scripts/prepare_roman.py orion "$HOME/Pictures/Roman" --quality 75` writes `Orion-full-jpeg75.tif`.
 
 For quality below 90, use libvips with the `tiffsave --rgbjpeg` option or install `tiffcp` from [libtiff](https://libtiff.gitlab.io/libtiff/). The helper uses `tiffcp` with older versions of libvips to preserve the RGB tile layout and may need several extra gigabytes of temporary space. Your original and the completed TIFF stay in the chosen folder.
 
-Open **Settings**, replace the existing `photos` array with the line printed by the helper, and restart the preview or saver. The list plays in the order you enter and replaces the demo list. Add `"Carina.tif"` or `"Orion.tif"` to the list whenever you want a bundled image back.
+On the first launch, the saver uses TIFFs from your **Pictures/Deep Sky Glide** folder if it contains any. Otherwise it starts with the two demo photos. Choose a folder in settings to use its TIFFs, or use **Add Photos** to make an ordered playlist. **Use Demo Photos** restores the bundled pair.
 
 ### Prepare a JPEG manually
 

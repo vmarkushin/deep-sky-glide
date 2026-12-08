@@ -1,6 +1,7 @@
 use crate::{Player, settings::Settings};
+use serde_json::{Value, json};
 use std::{
-    ffi::{CStr, c_char, c_void},
+    ffi::{CStr, CString, c_char, c_void},
     panic::{AssertUnwindSafe, catch_unwind},
     path::Path,
     ptr::{self, NonNull},
@@ -84,11 +85,52 @@ unsafe extern "C" fn roman_drop(player: *mut Player) {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn roman_edit_settings() -> bool {
-    ffi(false, || {
-        Settings::edit()?;
-        Ok(true)
+extern "C" fn roman_read_settings(defaults: bool) -> *mut c_char {
+    settings_reply(|| {
+        let settings = if defaults {
+            Settings::default()
+        } else {
+            Settings::load()?
+        };
+        Ok(serde_json::to_value(settings)?)
     })
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn roman_save_settings(
+    data: *const c_char,
+    assets: *const c_char,
+) -> *mut c_char {
+    settings_reply(|| {
+        anyhow::ensure!(
+            !data.is_null() && !assets.is_null(),
+            "Missing settings or photo directory"
+        );
+        // AppKit keeps both null-terminated strings valid for this call.
+        let data = unsafe { CStr::from_ptr(data) };
+        let assets = unsafe { CStr::from_ptr(assets) }.to_str()?;
+        let settings: Settings = serde_json::from_slice(data.to_bytes())?;
+        settings.save(Path::new(assets))?;
+        Ok(Value::Null)
+    })
+}
+
+fn settings_reply(operation: impl FnOnce() -> anyhow::Result<Value>) -> *mut c_char {
+    ffi(ptr::null_mut(), || {
+        let result = match operation() {
+            Ok(value) => json!({ "value": value }),
+            Err(error) => json!({ "error": format!("{error:#}") }),
+        };
+        Ok(CString::new(serde_json::to_vec(&result)?)?.into_raw())
+    })
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn roman_free_settings(reply: *mut c_char) {
+    if !reply.is_null() {
+        // Only strings returned by settings_reply are passed back here.
+        drop(unsafe { CString::from_raw(reply) });
+    }
 }
 
 #[unsafe(no_mangle)]

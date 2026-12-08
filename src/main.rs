@@ -1,6 +1,9 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
 #[cfg(any(target_os = "windows", target_os = "linux"))]
+mod desktop_options;
+
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 use anyhow::ensure;
 use anyhow::{Context, Result};
 use deep_sky_glide::{
@@ -187,7 +190,9 @@ impl ApplicationHandler for Saver {
                         Key::Named(NamedKey::Space) => display.player.toggle_pause(),
                         Key::Character("n" | "N") => display.player.next_photo(),
                         Key::Character("s" | "S") => {
-                            if let Err(error) = Settings::edit() {
+                            if let Err(error) = std::env::current_exe().and_then(|exe| {
+                                std::process::Command::new(exe).arg("--settings").spawn()
+                            }) {
                                 eprintln!("{error:#}");
                             }
                         }
@@ -233,7 +238,8 @@ impl ApplicationHandler for Saver {
                 }
             }
         }
-        let interval = Duration::from_secs_f64(1.0 / f64::from(self.settings.frames_per_second));
+        let interval = Duration::from_secs_f64(1.0 / f64::from(self.settings.frames_per_second))
+            .max(Duration::from_nanos(1));
         if now.duration_since(self.last_draw) >= interval {
             self.last_draw = now;
             for display in self.windows.values() {
@@ -327,7 +333,10 @@ fn run() -> Result<()> {
     if let Some(command) = args.first() {
         let (switch, inline) = command.split_once(':').unwrap_or((command, ""));
         match switch.to_ascii_lowercase().as_str() {
+            #[cfg(target_os = "macos")]
             "--settings" | "/c" | "-c" => return Settings::edit(),
+            #[cfg(any(target_os = "windows", target_os = "linux"))]
+            "--settings" | "/c" | "-c" => return desktop_options::open(assets_dir()?),
             "--saver" | "/s" | "-s" => mode = Mode::Saver,
             "--preview" => {}
             #[cfg(target_os = "windows")]

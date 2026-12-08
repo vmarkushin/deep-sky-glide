@@ -85,7 +85,13 @@ def prepare(image, directory, quality):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", choices=[*IMAGES, "all"])
-    parser.add_argument("directory", type=Path, help="Directory for the original JPEGs and prepared TIFFs")
+    parser.add_argument(
+        "directory",
+        nargs="?",
+        type=Path,
+        default=Path.home() / "Pictures" / "Deep Sky Glide",
+        help="Directory for originals and TIFFs (default: ~/Pictures/Deep Sky Glide)",
+    )
     parser.add_argument("--quality", type=int, default=90, help="JPEG quality from 0 to 100 (default 90)")
     args = parser.parse_args()
     if not 0 <= args.quality <= 100:

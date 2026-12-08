@@ -145,7 +145,7 @@ impl Player {
         assets: &Path,
         settings: Settings,
     ) -> Result<Self> {
-        let paths = settings.paths(assets);
+        let paths = settings.paths(assets)?;
         let photos = paths
             .iter()
             .map(|path| Photo::open(path.clone()))

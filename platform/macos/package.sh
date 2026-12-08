@@ -14,6 +14,8 @@ mkdir -p "$saver/Contents/MacOS" "$saver/Contents/Resources/Assets" "$preview/Co
 cp "$here/Saver.plist" "$saver/Contents/Info.plist"
 cp "$here/Preview.plist" "$preview/Contents/Info.plist"
 cp "$assets/Carina.tif" "$assets/Orion.tif" "$saver/Contents/Resources/Assets/"
+cp "$here/thumbnail.png" "$saver/Contents/Resources/"
+install -m 755 "$here/install.command" "$output/Install Deep Sky Glide.command"
 
 architectures=(-arch arm64)
 library="$3"
@@ -24,8 +26,8 @@ if [[ $# = 4 ]]; then
   library="$scratch/libdeep_sky_glide.a"
   lipo -create "$3" "$4" -output "$library"
 fi
-clang "${architectures[@]}" -mmacosx-version-min=13.0 -fobjc-arc -bundle -O2 "$here/Saver.m" "$library" \
-  -framework ScreenSaver -framework AppKit -framework Metal -framework QuartzCore \
+clang "${architectures[@]}" -mmacosx-version-min=13.0 -fobjc-arc -bundle -O2 "$here/Saver.m" "$here/Options.m" "$library" \
+  -framework ScreenSaver -framework AppKit -framework Metal -framework QuartzCore -framework UniformTypeIdentifiers \
   -framework Security -framework IOKit -framework CoreGraphics -framework CoreFoundation \
   -framework Foundation -o "$saver/Contents/MacOS/DeepSkyGlide"
 clang "${architectures[@]}" -mmacosx-version-min=13.0 -fobjc-arc -O2 "$here/Preview.m" \
