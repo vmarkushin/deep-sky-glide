@@ -34,13 +34,6 @@ impl Mode {
     fn saver(self) -> bool {
         matches!(self, Self::Saver)
     }
-    fn embedded(self) -> bool {
-        #[cfg(any(target_os = "windows", target_os = "linux"))]
-        if matches!(self, Self::Embedded(_)) {
-            return true;
-        }
-        false
-    }
 }
 
 struct Display {
@@ -69,6 +62,7 @@ struct Saver {
     started_at: Instant,
     stop_at: Option<Instant>,
     error: Option<anyhow::Error>,
+    diagnostics: bool,
 }
 
 impl Saver {
@@ -135,10 +129,11 @@ impl Saver {
 
 impl ApplicationHandler for Saver {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.windows.is_empty()
-            && let Err(error) = self.create_windows(event_loop)
-        {
-            self.stop(event_loop, error);
+        if self.windows.is_empty() {
+            match self.create_windows(event_loop) {
+                Ok(()) => self.started_at = Instant::now(),
+                Err(error) => self.stop(event_loop, error),
+            }
         }
     }
 
@@ -146,14 +141,24 @@ impl ApplicationHandler for Saver {
         let Some(display) = self.windows.get_mut(&id) else {
             return;
         };
+        // Windows can send an Alt press while winit activates a fullscreen window.
+        let accepts_input = self.started_at.elapsed() >= Duration::from_millis(400);
         match event {
-            WindowEvent::CloseRequested | WindowEvent::Destroyed => event_loop.exit(),
+            WindowEvent::CloseRequested | WindowEvent::Destroyed => {
+                if self.diagnostics {
+                    eprintln!("Window closed: {event:?}");
+                }
+                event_loop.exit();
+            }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => display.resize(),
             WindowEvent::CursorMoved { position, .. } if self.mode.saver() => {
                 let start = display.first_pointer.get_or_insert(position);
-                if self.started_at.elapsed() < Duration::from_millis(400) {
+                if !accepts_input {
                     *start = position;
                 } else if (position.x - start.x).hypot(position.y - start.y) >= 8.0 {
+                    if self.diagnostics {
+                        eprintln!("Fullscreen saver exited on pointer movement");
+                    }
                     event_loop.exit();
                 }
             }
@@ -162,14 +167,22 @@ impl ApplicationHandler for Saver {
                 ..
             }
             | WindowEvent::MouseWheel { .. }
-                if self.mode.saver() =>
+                if self.mode.saver() && accepts_input =>
             {
+                if self.diagnostics {
+                    eprintln!("Fullscreen saver exited on mouse input");
+                }
                 event_loop.exit()
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
-                if self.mode.saver() || event.logical_key == Key::Named(NamedKey::Escape) {
+                if event.logical_key == Key::Named(NamedKey::Escape)
+                    || (self.mode.saver() && accepts_input)
+                {
+                    if self.diagnostics {
+                        eprintln!("Saver exited on keyboard input: {:?}", event.logical_key);
+                    }
                     event_loop.exit();
-                } else if !self.mode.embedded() {
+                } else if matches!(self.mode, Mode::Preview) {
                     match event.logical_key.as_ref() {
                         Key::Named(NamedKey::Space) => display.player.toggle_pause(),
                         Key::Character("n" | "N") => display.player.next_photo(),
@@ -340,7 +353,7 @@ fn run() -> Result<()> {
     let event_loop = {
         let mut builder = EventLoop::builder();
         #[cfg(target_os = "linux")]
-        if mode.embedded() {
+        if matches!(mode, Mode::Embedded(_)) {
             use winit::platform::x11::EventLoopBuilderExtX11;
             builder.with_x11();
         }
@@ -359,6 +372,7 @@ fn run() -> Result<()> {
         started_at: now,
         stop_at,
         error: None,
+        diagnostics: app_env("DIAGNOSTICS").is_some(),
         #[cfg(any(target_os = "windows", target_os = "linux"))]
         last_parent_check: now,
     };
